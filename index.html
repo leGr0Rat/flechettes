@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#f0a500">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fléchettes">
+<link rel="manifest" href="manifest.json">
+<title>🎯 Fléchettes</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=JetBrains+Mono:wght@400;500&family=Outfit:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0c0e13; --surface: #141720; --surface2: #1c2030;
+    --border: #252c3e; --accent: #f0a500; --accent-dim: rgba(240,165,0,0.18);
+    --green: #3ddc84; --red: #ff4255; --muted: #5e6a88; --text: #dde3f0;
+  }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    min-height: 100vh; display: flex; flex-direction: column;
+    align-items: center; padding: 16px;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: ''; position: fixed; top: -150px; left: 50%; transform: translateX(-50%);
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(240,165,0,0.06) 0%, transparent 65%);
+    pointer-events: none; z-index: 0;
+  }
+  * { position: relative; z-index: 1; }
+
+  @keyframes fadeUp { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:none} }
+  @keyframes pop { 0%{transform:scale(0.8);opacity:0} 70%{transform:scale(1.05)} 100%{transform:scale(1);opacity:1} }
+  @keyframes ring {
+    0%,100%{box-shadow:0 0 0 4px rgba(240,165,0,.2),0 0 0 10px rgba(240,165,0,.07)}
+    50%{box-shadow:0 0 0 10px rgba(240,165,0,.25),0 0 0 20px rgba(240,165,0,.05)}
+  }
+  @keyframes ripple { to{transform:scale(2.2);opacity:0} }
+  @keyframes slideIn { from{opacity:0;transform:translateY(-5px)} to{opacity:1;transform:none} }
+  @keyframes winPop { 0%{opacity:0;transform:scale(.3) rotate(-10deg)} 70%{transform:scale(1.07) rotate(1deg)} 100%{opacity:1;transform:none} }
+
+  /* ── SETUP ── */
+  #setup { width: 100%; max-width: 460px; animation: fadeUp .4s ease; }
+  .logo { text-align: center; margin-bottom: 24px; }
+  .logo h1 { font-family: 'Bebas Neue', sans-serif; font-size: clamp(2.8rem,8vw,4rem);
+    letter-spacing: 5px; color: var(--accent); text-shadow: 0 0 40px rgba(240,165,0,.3); }
+  .logo p { font-size: .68rem; letter-spacing: 3px; color: var(--muted); text-transform: uppercase; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px 20px; }
+  .field-label { font-size: .62rem; letter-spacing: 2px; text-transform: uppercase; color: var(--muted);
+    font-family: 'JetBrains Mono', monospace; display: block; margin-bottom: 10px; }
+  .mode-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-bottom: 22px; }
+  .mode-btn {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px 0; color: var(--text); font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.4rem; letter-spacing: 1px; cursor: pointer; transition: all .2s;
+  }
+  .mode-btn.active {
+    background: var(--accent-dim); border-color: var(--accent); color: var(--accent);
+    box-shadow: 0 0 18px rgba(240,165,0,.2);
+  }
+  .players-wrap { margin-bottom: 22px; }
+  .player-row { display: flex; gap: 8px; margin-bottom: 8px; animation: slideIn .2s ease; }
+  .player-input {
+    flex: 1; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 14px; color: var(--text);
+    font-family: 'Outfit', sans-serif; font-size: .95rem; outline: none; transition: border-color .2s;
+  }
+  .player-input:focus { border-color: var(--accent); }
+  .player-input::placeholder { color: var(--muted); }
+  .rm-btn {
+    width: 38px; height: 38px; background: none; border: 1px solid var(--border);
+    border-radius: 8px; color: var(--muted); font-size: 1rem; cursor: pointer; transition: all .2s;
+  }
+  .rm-btn:hover { border-color: var(--red); color: var(--red); }
+  .add-btn {
+    width: 100%; background: none; border: 1px dashed var(--border); border-radius: 8px;
+    padding: 9px; color: var(--muted); font-size: .75rem; letter-spacing: 1px;
+    text-transform: uppercase; cursor: pointer; transition: all .2s;
+  }
+  .start-btn {
+    width: 100%; background: var(--accent); border: none; border-radius: 12px;
+    padding: 16px; color: #0c0e13; font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.4rem; letter-spacing: 3px; cursor: pointer; transition: all .2s;
+    margin-top: 4px;
+  }
+  .start-btn:active { transform: scale(.98); }
+
+  /* ── GAME ── */
+  #game { display: none; width: 100%; max-width: 860px; animation: fadeUp .4s ease; }
+  .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  .game-label { font-family: 'JetBrains Mono', monospace; font-size: .68rem; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; }
+  .new-btn {
+    background: none; border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px 14px; color: var(--muted); font-size: .7rem; letter-spacing: 1px;
+    text-transform: uppercase; cursor: pointer; transition: all .2s;
+  }
+
+  /* Scoreboard */
+  #scoreboard { display: grid; gap: 12px; margin-bottom: 14px; }
+  .player-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 16px 20px; transition: all .3s; position: relative; overflow: hidden;
+  }
+  .player-card.active { border-color: var(--accent); box-shadow: 0 0 24px rgba(240,165,0,.14); }
+  .active-badge {
+    position: absolute; top: 9px; right: 12px;
+    font-size: .55rem; letter-spacing: 2px; color: var(--accent);
+    font-family: 'JetBrains Mono', monospace; text-transform: uppercase;
+  }
+  .p-name { font-size: .62rem; letter-spacing: 3px; color: var(--muted); text-transform: uppercase; margin-bottom: 2px; }
+  .p-score { font-family: 'Bebas Neue', sans-serif; font-size: clamp(2.8rem,7vw,4.5rem); line-height: 1; transition: color .3s; }
+  .player-card.active .p-score { color: var(--accent); }
+  .p-stats { display: flex; gap: 18px; margin-top: 6px; }
+  .stat-lbl { font-size: .55rem; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+  .stat-val { font-family: 'JetBrains Mono', monospace; font-size: .78rem; }
+
+  /* Darts panel */
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; margin-bottom: 12px; }
+  .panel-title { font-size: .62rem; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); font-family: 'JetBrains Mono', monospace; margin-bottom: 12px; }
+  .darts-row { display: flex; gap: 8px; margin-bottom: 12px; }
+  .dart-slot {
+    flex: 1; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px 6px; text-align: center;
+    min-height: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    transition: all .3s;
+  }
+  .dart-slot.filled { border-color: var(--accent); background: var(--accent-dim); }
+  .dart-slot.bust-slot { border-color: var(--red); background: rgba(255,66,85,.08); }
+  .dart-lbl { font-size: .52rem; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; margin-bottom: 3px; }
+  .dart-val { font-family: 'Bebas Neue', sans-serif; font-size: 1.5rem; color: var(--accent); line-height: 1; }
+  .dart-slot.bust-slot .dart-val { color: var(--red); }
+  .dart-raw { font-size: .58rem; color: var(--muted); font-family: 'JetBrains Mono', monospace; margin-top: 2px; }
+  .dart-empty { font-family: 'Bebas Neue', sans-serif; font-size: 1.4rem; color: var(--border); }
+
+  .actions { display: flex; gap: 10px; }
+  .cancel-btn {
+    background: none; border: 1px solid var(--border); border-radius: 10px;
+    padding: 11px 16px; color: var(--muted); font-family: 'Bebas Neue', sans-serif;
+    font-size: 1rem; letter-spacing: 2px; cursor: pointer; transition: all .2s;
+  }
+  .confirm-btn {
+    flex: 1; border: none; border-radius: 10px; padding: 11px;
+    font-family: 'Bebas Neue', sans-serif; font-size: 1rem; letter-spacing: 2px;
+    cursor: pointer; transition: all .2s;
+  }
+  .confirm-btn:disabled { background: var(--surface2); color: var(--muted); opacity: .4; cursor: not-allowed; }
+  .confirm-btn.ok { background: var(--green); color: #0c0e13; }
+  .confirm-btn.bust-btn { background: var(--red); color: #fff; }
+
+  /* Voice */
+  .voice-zone {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    padding: 20px 18px; margin-bottom: 12px;
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+  }
+  .mic-wrap { position: relative; }
+  .mic-btn {
+    width: 80px; height: 80px; border-radius: 50%;
+    background: var(--surface2); border: 2px solid var(--border);
+    color: var(--muted); font-size: 2rem; cursor: pointer; transition: all .3s;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .mic-btn.listening {
+    background: var(--accent-dim); border-color: var(--accent); color: var(--accent);
+    animation: ring 1.2s ease-in-out infinite;
+  }
+  .ripple {
+    position: absolute; inset: -6px; border-radius: 50%;
+    border: 2px solid rgba(240,165,0,.4);
+    animation: ripple 1.2s ease-out infinite; pointer-events: none;
+  }
+  .voice-status { font-family: 'JetBrains Mono', monospace; font-size: .75rem; color: var(--muted); letter-spacing: 1px; text-align: center; }
+  .voice-status.active { color: var(--accent); }
+  .voice-status.err { color: var(--red); }
+  .transcript { font-size: .82rem; color: var(--muted); font-style: italic; min-height: 18px; }
+  .auto-row { display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
+  .toggle { width: 38px; height: 21px; background: var(--surface2); border: 1px solid var(--border); border-radius: 11px; position: relative; transition: all .2s; }
+  .toggle.on { background: var(--accent); border-color: var(--accent); }
+  .toggle::after { content: ''; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; background: #fff; border-radius: 50%; transition: transform .2s; }
+  .toggle.on::after { transform: translateX(17px); }
+  .auto-lbl { font-size: .7rem; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+
+  /* Manual input */
+  .manual-header {
+    width: 100%; background: none; border: none; padding: 13px 18px;
+    color: var(--muted); font-size: .73rem; letter-spacing: 2px; text-transform: uppercase;
+    text-align: left; display: flex; justify-content: space-between; cursor: pointer;
+    font-family: 'Outfit', sans-serif;
+  }
+  .manual-body { padding: 0 16px 16px; }
+  .multi-row { display: flex; gap: 8px; margin-bottom: 12px; }
+  .multi-btn {
+    flex: 1; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 4px; color: var(--muted); font-size: .72rem; letter-spacing: 1px;
+    text-transform: uppercase; cursor: pointer; transition: all .2s;
+  }
+  .multi-btn.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+  .num-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .num-btn {
+    flex: 1 1 auto; min-width: 44px; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 7px; padding: 9px 4px; color: var(--text);
+    font-family: 'JetBrains Mono', monospace; font-size: .85rem; cursor: pointer; transition: all .15s;
+  }
+  .num-btn:active { transform: scale(.93); background: var(--accent-dim); border-color: var(--accent); }
+
+  /* Log */
+  .log-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px 18px; max-height: 170px; overflow-y: auto; margin-bottom: 12px; }
+  .log-entry { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,.04); font-size: .78rem; animation: slideIn .2s ease; }
+  .log-entry:last-child { border-bottom: none; }
+  .log-player { color: var(--muted); font-family: 'JetBrains Mono', monospace; font-size: .62rem; min-width: 55px; }
+  .log-throws { color: var(--text); flex: 1; padding: 0 8px; }
+  .log-throws.bust-txt { color: var(--red); }
+  .log-pts { font-family: 'JetBrains Mono', monospace; color: var(--accent); }
+  .log-pts.bust-pts { color: var(--red); }
+  .log-rem { color: var(--muted); font-family: 'JetBrains Mono', monospace; font-size: .62rem; margin-left: 8px; }
+
+  /* Toast */
+  #toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px);
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 12px;
+    padding: 11px 22px; font-size: .85rem; color: var(--text);
+    transition: transform .3s ease; z-index: 999; white-space: nowrap; pointer-events: none;
+  }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+  #toast.info { border-color: var(--accent); color: var(--accent); }
+  #toast.success { border-color: var(--green); color: var(--green); }
+  #toast.error { border-color: var(--red); color: var(--red); }
+
+  /* Winner */
+  #winner {
+    display: none; position: fixed; inset: 0; background: rgba(12,14,19,.96);
+    flex-direction: column; align-items: center; justify-content: center;
+    gap: 16px; z-index: 900; animation: fadeUp .4s ease;
+  }
+  #winner.show { display: flex; }
+  .win-sub { font-size: .72rem; letter-spacing: 4px; color: var(--muted); text-transform: uppercase; }
+  .win-title { font-family: 'Bebas Neue', sans-serif; font-size: clamp(4rem,14vw,9rem); color: var(--accent); letter-spacing: 6px; text-shadow: 0 0 80px rgba(240,165,0,.4); animation: winPop .6s cubic-bezier(.175,.885,.32,1.275); }
+  .win-name { font-family: 'Bebas Neue', sans-serif; font-size: clamp(2rem,6vw,3.5rem); color: var(--text); letter-spacing: 4px; }
+  .win-stats { font-size: .75rem; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; }
+  .win-btn {
+    background: var(--accent); border: none; border-radius: 12px; padding: 14px 40px;
+    color: #0c0e13; font-family: 'Bebas Neue', sans-serif; font-size: 1.3rem;
+    letter-spacing: 3px; cursor: pointer; margin-top: 16px; transition: all .2s;
+  }
+</style>
+</head>
+<body>
+
+<!-- SETUP -->
+<div id="setup">
+  <div class="logo">
+    <h1>🎯 FLÉCHETTES</h1>
+    <p>Score vocal automatique</p>
+  </div>
+  <div class="card">
+    <span class="field-label">Mode de jeu</span>
+    <div class="mode-grid">
+      <button class="mode-btn" data-mode="301" onclick="selectMode(this)">301</button>
+      <button class="mode-btn active" data-mode="501" onclick="selectMode(this)">501</button>
+      <button class="mode-btn" data-mode="701" onclick="selectMode(this)">701</button>
+    </div>
+    <div class="players-wrap">
+      <span class="field-label">Joueurs</span>
+      <div id="player-list">
+        <div class="player-row"><input class="player-input" type="text" value="Joueur 1" placeholder="Joueur 1"></div>
+        <div class="player-row">
+          <input class="player-input" type="text" value="Joueur 2" placeholder="Joueur 2">
+          <button class="rm-btn" onclick="removePlayer(this)">✕</button>
+        </div>
+      </div>
+      <button class="add-btn" onclick="addPlayer()">+ Ajouter un joueur</button>
+    </div>
+    <button class="start-btn" onclick="startGame()">COMMENCER LA PARTIE</button>
+  </div>
+</div>
+
+<!-- GAME -->
+<div id="game">
+  <div class="top-bar">
+    <span class="game-label" id="game-label">501 · TOUR 1</span>
+    <button class="new-btn" onclick="resetGame()">↩ Nouvelle partie</button>
+  </div>
+  <div id="scoreboard"></div>
+
+  <!-- Darts panel -->
+  <div class="panel">
+    <div class="panel-title">🎯 Fléchettes du tour</div>
+    <div class="darts-row" id="darts-row">
+      <div class="dart-slot" id="dart-0"><div class="dart-lbl">Fléchette 1</div><div class="dart-empty">—</div></div>
+      <div class="dart-slot" id="dart-1"><div class="dart-lbl">Fléchette 2</div><div class="dart-empty">—</div></div>
+      <div class="dart-slot" id="dart-2"><div class="dart-lbl">Fléchette 3</div><div class="dart-empty">—</div></div>
+    </div>
+    <div class="actions">
+      <button class="cancel-btn" onclick="cancelTurn()">ANNULER</button>
+      <button class="confirm-btn ok" id="confirm-btn" onclick="confirmTurn()" disabled>VALIDER LE TOUR</button>
+    </div>
+  </div>
+
+  <!-- Voice -->
+  <div class="voice-zone">
+    <div class="mic-wrap">
+      <button class="mic-btn" id="mic-btn" onclick="toggleMic()">🎤</button>
+      <div class="ripple" id="ripple" style="display:none"></div>
+    </div>
+    <span class="voice-status" id="voice-status">Appuie pour parler</span>
+    <span class="transcript" id="transcript"></span>
+    <div class="auto-row" onclick="toggleAuto()">
+      <div class="toggle" id="auto-toggle"></div>
+      <span class="auto-lbl">Micro automatique</span>
+    </div>
+  </div>
+
+  <!-- Manual input -->
+  <div class="panel" style="padding:0">
+    <button class="manual-header" onclick="toggleManual()">
+      <span>⌨ Saisie manuelle</span>
+      <span id="manual-arrow">▼</span>
+    </button>
+    <div id="manual-body" style="display:none">
+      <div class="manual-body">
+        <div class="multi-row">
+          <button class="multi-btn active" id="m-simple" onclick="setMulti('simple')">Simple</button>
+          <button class="multi-btn" id="m-double" onclick="setMulti('double')">Double</button>
+          <button class="multi-btn" id="m-triple" onclick="setMulti('triple')">Triple</button>
+        </div>
+        <div class="num-grid" id="num-grid"></div>
+        <div class="num-grid">
+          <button class="num-btn" onclick="fireSpecial('Bull',25)" style="flex:1">Bull (25)</button>
+          <button class="num-btn" onclick="fireSpecial('Double Bull',50)" style="flex:1">D.Bull (50)</button>
+          <button class="num-btn" onclick="fireSpecial('Manqué',0)" style="flex:1">Manqué</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Log -->
+  <div class="log-wrap" id="log-wrap" style="display:none">
+    <div class="panel-title" style="margin-bottom:8px">📋 Historique</div>
+    <div id="log-entries"></div>
+  </div>
+</div>
+
+<!-- Winner -->
+<div id="winner">
+  <div class="win-sub">🏆 Gagnant</div>
+  <div class="win-title">VICTOIRE</div>
+  <div class="win-name" id="win-name"></div>
+  <div class="win-stats" id="win-stats"></div>
+  <button class="win-btn" onclick="resetGame()">REJOUER</button>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+// ── State ──────────────────────────────────────────
+let S = {
+  mode: 501, players: [], cur: 0, round: 1,
+  darts: [], autoListen: false, bust: false,
+};
+let recognition = null, isListening = false, toastTimer, manualOpen = false, multiMode = 'simple';
+
+// ── Setup ──────────────────────────────────────────
+function selectMode(btn) {
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  S.mode = parseInt(btn.dataset.mode);
+}
+
+function addPlayer() {
+  const list = document.getElementById('player-list');
+  if (list.children.length >= 6) { showToast('Maximum 6 joueurs', 'error'); return; }
+  const n = list.children.length + 1;
+  const row = document.createElement('div');
+  row.className = 'player-row';
+  row.innerHTML = `<input class="player-input" type="text" value="Joueur ${n}" placeholder="Joueur ${n}">
+    <button class="rm-btn" onclick="removePlayer(this)">✕</button>`;
+  list.appendChild(row);
+}
+
+function removePlayer(btn) {
+  const list = document.getElementById('player-list');
+  if (list.children.length <= 1) { showToast('Il faut au moins 1 joueur', 'error'); return; }
+  btn.parentElement.remove();
+}
+
+function startGame() {
+  const inputs = document.querySelectorAll('.player-input');
+  const names = Array.from(inputs).map(i => i.value.trim() || 'Joueur');
+  S.mode = parseInt(document.querySelector('.mode-btn.active').dataset.mode);
+  S.players = names.map(name => ({ name, score: S.mode, dartsThrown: 0, roundsPlayed: 0 }));
+  S.cur = 0; S.round = 1; S.darts = []; S.bust = false;
+  document.getElementById('setup').style.display = 'none';
+  document.getElementById('game').style.display = 'block';
+  buildNumGrid();
+  renderAll();
+  initSpeech();
+}
+
+function resetGame() {
+  document.getElementById('winner').classList.remove('show');
+  document.getElementById('game').style.display = 'none';
+  document.getElementById('setup').style.display = 'block';
+  stopMic();
+  S.darts = []; S.bust = false;
+}
+
+// ── Render ──────────────────────────────────────────
+function renderAll() {
+  renderScoreboard();
+  renderDarts();
+  document.getElementById('game-label').textContent =
+    `${S.mode} · TOUR ${S.round} · ${S.players[S.cur].name.toUpperCase()}`;
+}
+
+function renderScoreboard() {
+  const cols = Math.min(S.players.length, 3);
+  const sb = document.getElementById('scoreboard');
+  sb.style.gridTemplateColumns = `repeat(${cols},1fr)`;
+  sb.style.display = 'grid';
+  sb.style.gap = '10px';
+  sb.style.marginBottom = '12px';
+  sb.innerHTML = '';
+  S.players.forEach((p, i) => {
+    const active = i === S.cur;
+    const avg = p.roundsPlayed > 0 ? Math.round((S.mode - p.score) / p.roundsPlayed) : '—';
+    const card = document.createElement('div');
+    card.className = 'player-card' + (active ? ' active' : '');
+    card.innerHTML = `
+      ${active ? '<span class="active-badge">EN COURS</span>' : ''}
+      <div class="p-name">${p.name}</div>
+      <div class="p-score">${p.score}</div>
+      <div class="p-stats">
+        <div><div class="stat-lbl">Tours</div><div class="stat-val">${p.roundsPlayed}</div></div>
+        <div><div class="stat-lbl">Fléch.</div><div class="stat-val">${p.dartsThrown}</div></div>
+        <div><div class="stat-lbl">Moy</div><div class="stat-val">${avg}</div></div>
+      </div>`;
+    sb.appendChild(card);
+  });
+}
+
+function renderDarts() {
+  const total = S.darts.reduce((s, d) => s + d.value, 0);
+  const isBust = total > S.players[S.cur].score;
+  for (let i = 0; i < 3; i++) {
+    const slot = document.getElementById(`dart-${i}`);
+    const d = S.darts[i];
+    slot.className = 'dart-slot' + (d ? (isBust ? ' bust-slot' : ' filled') : '');
+    slot.innerHTML = d
+      ? `<div class="dart-lbl">Fléchette ${i+1}</div><div class="dart-val">${d.value}</div><div class="dart-raw">${d.label}</div>`
+      : `<div class="dart-lbl">Fléchette ${i+1}</div><div class="dart-empty">—</div>`;
+  }
+  const btn = document.getElementById('confirm-btn');
+  if (S.darts.length === 0) {
+    btn.disabled = true; btn.className = 'confirm-btn ok'; btn.textContent = 'VALIDER LE TOUR';
+  } else if (isBust) {
+    btn.disabled = false; btn.className = 'confirm-btn bust-btn'; btn.textContent = 'BUST — VALIDER (0 pts)';
+  } else {
+    btn.disabled = false; btn.className = 'confirm-btn ok';
+    btn.textContent = S.darts.length === 3 ? `VALIDER — ${total} pts` : `VALIDER INCOMPLET (${S.darts.length}/3) — ${total} pts`;
+  }
+}
+
+// ── Game logic ──────────────────────────────────────
+function addDart(dart) {
+  if (S.darts.length >= 3) { showToast('3 fléchettes — valide le tour', 'info'); return; }
+  S.darts.push(dart);
+  const total = S.darts.reduce((s, d) => s + d.value, 0);
+  const curScore = S.players[S.cur].score;
+
+  if (total === curScore) {
+    showToast(`💥 ${dart.label} — GAME SHOT !`, 'success');
+    renderDarts();
+    setTimeout(confirmTurn, 500);
+    return;
+  }
+  if (total > curScore) {
+    showToast(`🚫 BUST ! (${total} > ${curScore})`, 'error');
+    S.bust = true;
+    renderDarts();
+    if (S.autoListen) setTimeout(confirmTurn, 1000);
+    return;
+  }
+  showToast(`${dart.label} → ${dart.value} pts`, 'info');
+  renderDarts();
+  if (S.darts.length === 3 && S.autoListen) setTimeout(confirmTurn, 700);
+  else if (S.darts.length < 3 && S.autoListen) setTimeout(startMic, 500);
+}
+
+function confirmTurn() {
+  const p = S.players[S.cur];
+  const total = S.darts.reduce((s, d) => s + d.value, 0);
+  const isBust = total > p.score;
+  const scored = isBust ? 0 : total;
+  const remaining = p.score - scored;
+
+  addLog(p.name, S.darts, scored, isBust, remaining);
+
+  p.score = remaining;
+  p.dartsThrown += S.darts.length;
+  p.roundsPlayed++;
+
+  if (remaining === 0) { showWinner(p); S.darts = []; S.bust = false; renderDarts(); return; }
+
+  S.darts = []; S.bust = false;
+  S.cur = (S.cur + 1) % S.players.length;
+  if (S.cur === 0) S.round++;
+  renderAll();
+  if (S.autoListen) setTimeout(startMic, 700);
+}
+
+function cancelTurn() {
+  S.darts = []; S.bust = false;
+  renderDarts(); stopMic();
+}
+
+function addLog(name, darts, scored, isBust, remaining) {
+  const wrap = document.getElementById('log-wrap');
+  wrap.style.display = 'block';
+  const entries = document.getElementById('log-entries');
+  const e = document.createElement('div');
+  e.className = 'log-entry';
+  const throwsStr = darts.map(d => d.label).join(' · ') || '—';
+  e.innerHTML = `
+    <span class="log-player">${name}</span>
+    <span class="log-throws ${isBust ? 'bust-txt' : ''}">${throwsStr}${isBust ? ' 🚫' : ''}</span>
+    <span class="log-pts ${isBust ? 'bust-pts' : ''}">${isBust ? 'BUST' : '+'+scored}</span>
+    <span class="log-rem">→${remaining}</span>`;
+  entries.prepend(e);
+}
+
+function showWinner(p) {
+  document.getElementById('win-name').textContent = p.name.toUpperCase();
+  document.getElementById('win-stats').textContent = `${p.dartsThrown} fléchettes · ${p.roundsPlayed} tours`;
+  document.getElementById('winner').classList.add('show');
+  stopMic();
+}
+
+// ── Speech ──────────────────────────────────────────
+function initSpeech() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { setVoiceStatus('⚠ Non supporté — utilise Chrome', 'err'); return; }
+  recognition = new SR();
+  recognition.lang = 'fr-FR'; recognition.continuous = false;
+  recognition.interimResults = true; recognition.maxAlternatives = 5;
+  recognition.onstart = () => { isListening = true; setMicUI(true); setVoiceStatus("🎤 J'écoute…", 'active'); };
+  recognition.onend = () => { isListening = false; setMicUI(false); setVoiceStatus('Appuie pour parler', ''); };
+  recognition.onerror = (ev) => {
+    isListening = false; setMicUI(false);
+    if (ev.error === 'not-allowed') setVoiceStatus('🔒 Accès micro refusé', 'err');
+    else if (ev.error === 'no-speech') setVoiceStatus('Rien entendu, réessaie', 'err');
+    else setVoiceStatus('Erreur micro', 'err');
+  };
+  recognition.onresult = (ev) => {
+    const results = Array.from(ev.results);
+    const last = results[results.length - 1];
+    const alts = Array.from(last).map(a => a.transcript);
+    if (!last.isFinal) { document.getElementById('transcript').textContent = `"${alts[0]}"`; return; }
+    document.getElementById('transcript').textContent = '';
+    for (const alt of alts) {
+      const parsed = parseVoice(alt);
+      if (parsed) { addDart(parsed); return; }
+    }
+    showToast(`Non compris : "${alts[0]}"`, 'error');
+    setVoiceStatus(`Non compris : "${alts[0]}"`, 'err');
+  };
+}
+
+function toggleMic() { isListening ? stopMic() : startMic(); }
+function startMic() { if (!recognition || isListening) return; try { recognition.start(); } catch(e){} }
+function stopMic()  { if (!recognition) return; try { recognition.stop(); } catch(e){} isListening = false; setMicUI(false); }
+function setMicUI(on) {
+  document.getElementById('mic-btn').classList.toggle('listening', on);
+  document.getElementById('ripple').style.display = on ? 'block' : 'none';
+}
+function setVoiceStatus(txt, cls) {
+  const el = document.getElementById('voice-status');
+  el.textContent = txt; el.className = 'voice-status' + (cls ? ' '+cls : '');
+}
+
+function toggleAuto() {
+  S.autoListen = !S.autoListen;
+  document.getElementById('auto-toggle').classList.toggle('on', S.autoListen);
+  if (S.autoListen) { showToast('Micro automatique activé', 'success'); startMic(); }
+  else { showToast('Micro automatique désactivé', 'info'); stopMic(); }
+}
+
+// ── Manual input ────────────────────────────────────
+function buildNumGrid() {
+  const grid = document.getElementById('num-grid');
+  grid.innerHTML = '';
+  for (let n = 1; n <= 20; n++) {
+    const btn = document.createElement('button');
+    btn.className = 'num-btn'; btn.textContent = n;
+    btn.onclick = () => fireNum(n);
+    grid.appendChild(btn);
+  }
+}
+function setMulti(m) {
+  multiMode = m;
+  ['simple','double','triple'].forEach(x => document.getElementById('m-'+x).classList.toggle('active', x===m));
+}
+function fireNum(n) {
+  if (multiMode === 'triple') addDart({ value: n*3, label: `Triple ${n}` });
+  else if (multiMode === 'double') addDart({ value: n*2, label: `Double ${n}` });
+  else addDart({ value: n, label: `${n}` });
+}
+function fireSpecial(label, value) { addDart({ value, label }); }
+function toggleManual() {
+  manualOpen = !manualOpen;
+  document.getElementById('manual-body').style.display = manualOpen ? 'block' : 'none';
+  document.getElementById('manual-arrow').textContent = manualOpen ? '▲' : '▼';
+}
+
+// ── Voice parsing ────────────────────────────────────
+const NUMS = {
+  "zero":0,"zéro":0,"un":1,"une":1,"deux":2,"trois":3,"quatre":4,"cinq":5,
+  "six":6,"sept":7,"huit":8,"neuf":9,"dix":10,"onze":11,"douze":12,
+  "treize":13,"quatorze":14,"quinze":15,"seize":16,"dix-sept":17,"dix sept":17,
+  "dix-huit":18,"dix huit":18,"dix-neuf":19,"dix neuf":19,"vingt":20,
+  "vingt et un":21,"vingt-et-un":21,"vingt-un":21,
+};
+function norm(t) {
+  return t.toLowerCase()
+    .replace(/[éèêë]/g,"e").replace(/[àâä]/g,"a").replace(/[ùûü]/g,"u")
+    .replace(/[ôö]/g,"o").replace(/[îï]/g,"i").replace(/ç/g,"c").trim();
+}
+function w2n(s) {
+  s = s.trim();
+  if (NUMS[s] !== undefined) return NUMS[s];
+  const n = parseInt(s);
+  return (!isNaN(n) && n >= 0 && n <= 20) ? n : null;
+}
+function parseVoice(raw) {
+  const t = norm(raw);
+  if (/\b(double\s*bull|50)\b/.test(t)) return { value:50, label:'Double Bull' };
+  if (/\b(bull|bulls?\s*eye|25)\b/.test(t)) return { value:25, label:'Bull' };
+  if (/\b(manque|rate|rater|miss|zero|zéro|\b0\b)\b/.test(t)) return { value:0, label:'Manqué' };
+  let m = t.match(/\b(?:triple|treble|tri)\s+(\w+(?:\s+\w+){0,2})\b/) ||
+          t.match(/\b(\w+(?:\s+\w+){0,2})\s+(?:triple|treble|tri)\b/);
+  if (m) { const n=w2n(m[1]); if(n!==null&&n>=1&&n<=20) return {value:n*3,label:`Triple ${n}`}; }
+  m = t.match(/\b(?:double|dbl|db)\s+(\w+(?:\s+\w+){0,2})\b/) ||
+      t.match(/\b(\w+(?:\s+\w+){0,2})\s+(?:double|dbl|db)\b/);
+  if (m) { const n=w2n(m[1]); if(n!==null&&n>=1&&n<=20) return {value:n*2,label:`Double ${n}`}; }
+  const tokens = t.split(/\s+/);
+  for (let len=3; len>=1; len--) {
+    for (let i=0; i<=tokens.length-len; i++) {
+      const n = w2n(tokens.slice(i,i+len).join(' '));
+      if (n!==null&&n>=0&&n<=20) return {value:n,label:`${n}`};
+    }
+  }
+  return null;
+}
+
+// ── Toast ────────────────────────────────────────────
+function showToast(msg, type='') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'toast show ' + type;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.className = 'toast', 2400);
+}
+
+// ── PWA ──────────────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
